@@ -8,3 +8,4 @@ artifacts/
 *.user
 *.log
 __pycache__/
+http-test-*/

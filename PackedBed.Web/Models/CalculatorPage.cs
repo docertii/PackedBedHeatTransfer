@@ -11,7 +11,7 @@ public class InputForm
  public static InputForm From(BedInput p,string? name=null)
  {
   double[] v=[p.Height,p.Area,p.Porosity,p.Diameter,p.Alpha,p.GasFlow,p.GasCp,p.SolidFlow,p.SolidCp,p.GasIn,p.SolidIn,p.Points];
-  return new(){Name=name,Values=Fields.Select((f,i)=>(f.Key,Value:v[i].ToString("G17",CultureInfo.InvariantCulture))).ToDictionary(t=>t.Key,t=>t.Value)};
+  return new(){Name=name,Values=Fields.Select((f,i)=>(f.Key,Value:v[i].ToString("R",CultureInfo.InvariantCulture))).ToDictionary(t=>t.Key,t=>t.Value)};
  }
 }
 public class CalculatorPage
