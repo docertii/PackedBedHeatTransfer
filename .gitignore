@@ -1,0 +1,10 @@
+**/bin/
+**/obj/
+.vs/
+**/App_Data/
+**/.keys/
+TestResults/
+artifacts/
+*.user
+*.log
+__pycache__/
