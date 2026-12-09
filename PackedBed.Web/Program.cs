@@ -1,0 +1,12 @@
+using Microsoft.AspNetCore.DataProtection;
+using PackedBed.Web.Services;
+var builder=WebApplication.CreateBuilder(args);
+builder.Logging.ClearProviders();builder.Logging.AddConsole();
+builder.Services.AddControllersWithViews();
+builder.Services.AddDataProtection().PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(builder.Environment.ContentRootPath,".keys")));
+builder.Services.AddSingleton(new VariantStore(builder.Configuration["VariantDirectory"] ?? Path.Combine(builder.Environment.ContentRootPath,"App_Data")));
+var app=builder.Build();
+app.UseExceptionHandler("/Calculator/Error");
+app.UseStaticFiles();app.UseRouting();
+app.MapControllerRoute("default","{controller=Calculator}/{action=Index}/{id?}");
+app.Run();

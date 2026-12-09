@@ -1,0 +1,36 @@
+@model CalculatorPage
+@{string F(double v,string format="N2")=>v.ToString(format,CultureInfo.GetCultureInfo("ru-RU"));}
+<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><title>Противоток — теплообмен в плотном слое</title><link rel="stylesheet" href="~/site.css" asp-append-version="true"/></head>
+<body><header><div class="brand">ПРОТИВОТОК <span>РАСЧЁТ ТЕПЛООБМЕНА</span></div><div>Докаев Е. С. / НМТ-343901</div></header>
+<main><div class="intro"><div><p class="eyebrow">МОДЕЛИРОВАНИЕ ПРОЦЕССОВ В МЕТАЛЛУРГИИ</p><h1>Газ и материал.<br/>Один слой — два потока.</h1><p>Температурный профиль при встречном движении газа и кускового материала.</p></div><aside class="scheme"><b>z = H</b><span>Материал входит ↓</span><div class="bed">● ● ● ●<br/>● ● ● ●<br/>● ● ● ●</div><span>↑ Газ входит</span><b>z = 0</b></aside></div>
+@if(Model.Message is not null){<p class="notice" role="status">@Model.Message</p>}
+<div class="layout"><section class="panel inputs"><h2>Исходные данные</h2><p class="muted">Точка и запятая поддерживаются. Расчёт выполняется на сервере.</p>
+<form asp-controller="Calculator" asp-action="Calculate" method="post" id="calculation">
+<div asp-validation-summary="All" class="errors" role="alert"></div><div class="fields">
+@foreach(var f in InputForm.Fields){<label for="@f.Key">@f.Label <small>@f.Unit</small><input id="@f.Key" name="Values[@f.Key]" value="@Model.Form.Values.GetValueOrDefault(f.Key)" inputmode="decimal" maxlength="100" required aria-describedby="@(f.Key+"-range")"/><small id="@(f.Key+"-range")" class="range">@F(f.Min,"G") … @F(f.Max,"G")</small></label>}
+</div><button type="submit" class="primary">Рассчитать профиль</button>
+<div class="savebox"><label for="Name">Название варианта<input id="Name" name="Name" value="@Model.Form.Name" maxlength="80" placeholder="Например: базовый режим"/></label><div class="actions"><button type="submit" asp-action="Save">Сохранить вариант</button><button type="submit" asp-action="Csv">Скачать CSV</button></div><a asp-action="Index">Начальные значения</a></div></form>
+</section><div class="results">
+@if(Model.Result is {} r && Model.Input is {} p){
+<section class="metrics" aria-label="Итоги расчёта"><article><span>Газ на выходе сверху</span><strong id="gas-out">@F(r.GasOut) °C</strong></article><article><span>Материал на выходе снизу</span><strong id="solid-out">@F(r.SolidOut) °C</strong></article><article><span>Тепло от газа к материалу</span><strong id="heat">@F(r.Heat/1000) кВт</strong></article><article><span>Эффективность / ε–NTU</span><strong>@F(r.Effectiveness*100) %</strong></article></section>
+<section class="panel"><h2>Температуры по высоте слоя</h2><div class="legend"><span class="gas">● Газ</span><span class="solid">● Материал</span></div>
+@{double lo=Math.Min(p.GasIn,p.SolidIn),hi=Math.Max(p.GasIn,p.SolidIn);if(hi-lo<1){lo-=1;hi+=1;}}
+<svg viewBox="0 0 760 290" role="img" aria-label="График температуры газа и материала по высоте слоя">
+@for(int i=0;i<=4;i++){double yy=240-205*i/4.0,zz=65+650*i/4.0;<g><line x1="65" x2="715" y1="@Chart.N(yy)" y2="@Chart.N(yy)" class="grid"/><text x="55" y="@Chart.N(yy+4)" text-anchor="end">@F(lo+(hi-lo)*i/4,"0.#")</text><text x="@Chart.N(zz)" y="261" text-anchor="middle">@F(p.Height*i/4,"0.##")</text></g>}
+<text x="65" y="18">T, °C</text><text x="715" y="284" text-anchor="end">Высота z, м (от низа слоя)</text><polyline points="@Chart.Points(r,p.Height,t=>t.Gas,lo,hi)" class="gasline"/><polyline points="@Chart.Points(r,p.Height,t=>t.Solid,lo,hi)" class="solidline"/></svg>
+<h3>Разница температур ΔT = Tг − Tм</h3>
+@{double dl=Math.Min(0,r.Profile.Min(t=>t.Difference)),dh=Math.Max(0,r.Profile.Max(t=>t.Difference));if(dh-dl<1){dl-=1;dh+=1;}}
+<svg viewBox="0 0 760 290" role="img" aria-label="График разницы температур газа и материала">
+@for(int i=0;i<=4;i++){double yy=240-205*i/4.0,zz=65+650*i/4.0;<g><line x1="65" x2="715" y1="@Chart.N(yy)" y2="@Chart.N(yy)" class="grid"/><text x="55" y="@Chart.N(yy+4)" text-anchor="end">@F(dl+(dh-dl)*i/4,"0.#")</text><text x="@Chart.N(zz)" y="261" text-anchor="middle">@F(p.Height*i/4,"0.##")</text></g>}
+<text x="65" y="18">ΔT, К</text><text x="715" y="284" text-anchor="end">Высота z, м</text><polyline points="@Chart.Points(r,p.Height,t=>t.Difference,dl,dh)" class="deltaline"/></svg>
+<p class="muted">На общей оси z оба профиля показаны снизу вверх. Материал движется в обратном направлении. Отрицательная мощность означает передачу тепла от материала газу.</p></section>
+<section class="panel"><h2>Таблица температур</h2><p class="muted">@r.Profile.Count точек; z = 0 — низ слоя, z = @F(p.Height) м — верх.</p><div class="tablewrap"><table id="profile"><thead><tr><th>z, м</th><th>Газ, °C</th><th>Материал, °C</th><th>ΔT, К</th></tr></thead><tbody>@foreach(var t in r.Profile){<tr><td>@F(t.Z,"N3")</td><td>@F(t.Gas)</td><td>@F(t.Solid)</td><td>@F(t.Difference)</td></tr>}</tbody></table></div>
+<div class="balance">Невязка теплового баланса: <b id="balance">@F(r.BalanceError,"0.000000") Вт</b></div><p class="muted">Cг = @F(r.Cg) Вт/К; Cм = @F(r.Cs) Вт/К; a = @F(r.SpecificArea) м²/м³; UA = @F(r.UA) Вт/К; NTU = @F(r.Ntu,"N3").</p></section>
+}else{<section class="panel"><h2>Проверьте исходные данные</h2><p>Расчёт не выполнен. Исправьте отмеченные ошибки и отправьте форму повторно.</p></section>}
+</div></div>
+<section class="panel" id="variants"><h2>Сохранённые варианты <span class="count">@Model.Saved.Count</span></h2><p class="muted">Хранятся в папке App_Data этого приложения и доступны после его перезапуска. Каждое сохранение создаёт отдельную запись.</p>
+@if(Model.Saved.Count==0){<p>Пока нет сохранённых вариантов. Задайте название под исходными данными и нажмите «Сохранить вариант».</p>}
+else{<div class="variantlist">@foreach(var v in Model.Saved){<a asp-action="Index" asp-route-id="@v.Id"><b>@v.Name</b><span>@v.Created.ToString("dd.MM.yyyy HH:mm") UTC</span><small>H = @F(v.Input.Height) м; газ @F(v.Input.GasIn) °C; материал @F(v.Input.SolidIn) °C</small></a>}</div>}
+</section>
+<details class="panel model"><summary>Математическая модель и допущения</summary><p>Стационарный одномерный противоток; газ входит при z = 0, материал — при z = H. Постоянные расходы, теплоёмкости и эффективный коэффициент теплоотдачи. Без реакций, сушки, фазовых превращений, потерь через стенки и продольной теплопроводности. Температура внутри каждой частицы считается однородной.</p><p>Для эквивалентных сферических частиц a = 6(1 − φ)/d₃₂, K = αaA, Cг = Gгcг, Cм = Gмcм. Балансы: dTг/dz = −K(Tг − Tм)/Cг и dTм/dz = −K(Tг − Tм)/Cм. Граничные условия заданы на противоположных концах.</p><p>Точное решение модели вычисляется устойчивой формой ε–NTU; при Cг = Cм используется предел ε = NTU/(1 + NTU). Число точек меняет детализацию таблицы и графиков, а не физический результат. α задаётся пользователем; приложение не подбирает его по корреляции и не рассчитывает сопротивление слоя.</p><p>Это учебная модель: перед применением к реальному агрегату необходимо проверить её допущения и параметры по экспериментальным данным.</p></details>
+</main><footer>Моделирование процессов и систем в металлургии · C# / ASP.NET Core MVC</footer></body></html>
